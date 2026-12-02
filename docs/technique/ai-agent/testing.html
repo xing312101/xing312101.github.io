@@ -14,7 +14,7 @@
 <meta name="google-adsense-account" content="ca-pub-6485949540974275">
 <script async="true" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" data-ad-client="ca-pub-6485949540974275" crossorigin="anonymous"></script>
 <script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6485949540974275" async data-ad-client="ca-pub-6485949540974275"></script><link rel="stylesheet" href="/assets/css/styles.0b84a498.css">
-<script src="/assets/js/runtime~main.e0412035.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.7a32bdd7.js" defer="defer"></script>
 <script src="/assets/js/main.96f2a31b.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -36,9 +36,13 @@
 <li><strong>改了畫面就實際點一次。</strong> 型別檢查擋不住「沒把 callback 傳下去」、HTML 擋不住「表格少一格」</li>
 <li><strong>做了畫面就打一次它用的 API。</strong> 一次就好，很多 500 是 UI 做完從沒打過</li>
 <li><strong>寫完測試，把修法拿掉，確認它會紅。</strong> 永遠會過的測試比沒有測試更糟，它讓人以為有守著</li>
-<li><strong>斷言之前，確認比對的是程式實際用的那個值</strong>，不是名字相像的另一個</li>
+<li><strong>拿掉修法、故意改壞之後，先看 diff 確認真的改到了</strong>，再跑。實測 macOS 的 sed 不認 GNU 的 <code>0,/re/</code>：檔案沒改、exit 0，那一輪跑出綠燈。
+zsh 沒有 <code>$PIPESTATUS</code>（要用 <code>$pipestatus</code>），exit code 印出來是空的</li>
+<li><strong>斷言之前，確認比對的是程式實際用的那個值</strong>，不 是名字相像的另一個</li>
 <li><strong>說「壞了」之前，先讓它壞給你看。</strong> 讀程式碼推出來的結論常常錯</li>
-<li><strong>測試會改到共用的資料時，在 <code>finally</code> 放回原狀</strong>（不管過沒過）。驗「會紅」那一輪，修法拿掉時它真的  會改壞資料</li>
+<li><strong>測試會改到共用的資料時，在 <code>finally</code> 放回原狀</strong>（不管過沒過）。驗「會紅」那一輪，修法拿掉時它真的會改壞資料</li>
+<li><strong>測試要指派、通知某個人時，寫死成測試帳號</strong>，找不到就停，不要退回「清單上的第一個」。實際發生過：e2e 在開發庫上派工給選人清單的第一個人，真的推了通知給同事。
+推播 API 對沒收到的人也回 200（見<a href="/docs/technique/web_app/third-party-login/troubleshooting">第三方登入：常見錯誤對照</a>），從回應看不出來</li>
 <li><strong>用等待條件，不要用固定秒數</strong>（等回應、等元素出現）。實機截圖例外，動畫要等</li>
 <li><strong>先在本機或測試環境，不拿正式站當第一個測試場</strong></li>
 </ul>

@@ -14,7 +14,7 @@
 <meta name="google-adsense-account" content="ca-pub-6485949540974275">
 <script async="true" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" data-ad-client="ca-pub-6485949540974275" crossorigin="anonymous"></script>
 <script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6485949540974275" async data-ad-client="ca-pub-6485949540974275"></script><link rel="stylesheet" href="/assets/css/styles.0b84a498.css">
-<script src="/assets/js/runtime~main.e0412035.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.7a32bdd7.js" defer="defer"></script>
 <script src="/assets/js/main.96f2a31b.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -69,8 +69,18 @@ Mac 上做不到這件事：Docker Desktop 就是你那個使用者在用（見<
 <li>
 <p><strong>指令寫成腳本，從 stdin 送進 WSL</strong>：</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">ssh &lt;win&gt; &#x27;wsl -d &lt;名稱&gt; -u root -- bash -s&#x27; &lt; script.sh</span><br></span></code></pre></div></div>
-<p>中間隔著 Windows 的 cmd：一行裡直接寫 <code>|</code>、引號，會先被 cmd 解讀（實測錯誤訊息是「不是內部或外部命令」）；
-<code>bash -c &quot;cat &gt; 檔案&quot;</code> 也收不到 stdin（實測）。要放上去的檔案，內容用 base64 塞進 <code>bash -s</code> 的那支腳本裡</p>
+</li>
+<li>
+<p><strong>中間隔著 Windows 的 cmd，cmd 只認雙引號</strong>：沒包在雙引號裡的 <code>|</code>、<code>&gt;</code>、<code>&amp;</code> 會先被 cmd 拿去用（例如 <code>|</code> 右邊被當成 Windows 的指令：「不是內部或外部命令」）。
+單引號對 cmd 不算引號：實測 <code>bash -c &#x27;cat &gt; 檔案&#x27;</code> 失敗（<code>&gt;</code> 被 cmd 當成重新導向），<code>bash -c &quot;cat &gt; 檔案&quot;</code> 正常</p>
+</li>
+<li>
+<p><strong>stdin 可以直接傳檔案</strong>：實測傳 tar 的位元組沒有被改（兩端 sha256 一樣），遠端的 exit code 也原樣傳回來：</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">tar -czf - &lt;目錄&gt; | ssh &lt;win&gt; &#x27;wsl -d &lt;名稱&gt; -u root -- sh -c &quot;mkdir -p /tmp/x; tar -xzf - -C /tmp/x&quot;&#x27;</span><br></span></code></pre></div></div>
+</li>
+<li>
+<p><strong>cmd 自 己的錯誤訊息是 Windows 的系統編碼</strong>（繁體中文版是 CP950），在 Mac、Linux 的終端機上是亂碼：加 <code>2&gt;&amp;1 | iconv -f CP950 -t UTF-8</code> 看。
+看到這種亂碼，就是錯在 cmd 那一層，指令還沒進到 WSL</p>
 </li>
 <li>
 <p><strong>PowerShell</strong>：先 <code>scp</code> 一個 <code>.ps1</code> 上去，再 <code>powershell -File</code> 執行；檔案只寫 ASCII（理由同第 2 節）</p>
@@ -81,11 +91,11 @@ Mac 上做不到這件事：Docker Desktop 就是你那個使用者在用（見<
 </li>
 </ul>
 <hr>
-<h2 class="anchor anchorWithStickyNavbar_LWe7" id="6-踩過的三個坑">6. 踩過的三個坑<a href="#6-踩過的三個坑" class="hash-link" aria-label="Direct link to 6. 踩過的三個坑" title="Direct link to 6. 踩過的三個坑">​</a></h2>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="6-踩過的坑">6. 踩過的坑<a href="#6-踩過的坑" class="hash-link" aria-label="Direct link to 6. 踩過的坑" title="Direct link to 6. 踩過的坑">​</a></h2>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="時鐘被往回撥ninjastill-dirty">時鐘被往回撥：ninja「still dirty」<a href="#時鐘被往回撥ninjastill-dirty" class="hash-link" aria-label="Direct link to 時鐘被往回撥：ninja「still dirty」" title="Direct link to 時鐘被往回撥：ninja「still dirty」">​</a></h3>
 <p>症狀：CMake、NDK 的原生建置（例如 Flutter 外掛的 C++ 部分）偶發失敗：</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">ninja: error: manifest &#x27;build.ninja&#x27; still dirty after 100 tries</span><br></span></code></pre></div></div>
-<p>原因：WSL 裡的 <code>systemd-timesyncd</code> 跟 WSL 自己的「跟 Windows 對時」互搶。那台 Windows 沒有在對網路時間（時間來源是主機板的時鐘，快了一秒多），
+<p>原因：WSL 裡的 <code>systemd-timesyncd</code> 跟 WSL 自己的  「跟 Windows 對時」互搶。那台 Windows 沒有在對網路時間（時間來源是主機板的時鐘，快了一秒多），
 WSL 一直把時鐘對回 Windows、timesyncd 又照網路時間撥回去，每 32 秒往回撥一次。撥回的那一刻剛好在 CMake 寫檔中間，<code>build.ninja</code> 就比它依賴的檔還舊。</p>
 <ul>
 <li>
@@ -104,31 +114,61 @@ WSL 一直把時鐘對回 Windows、timesyncd 又照網路時間撥回去，每 
 </ul>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="dns一次查很多網址就失敗">DNS：一次查很多網址就失敗<a href="#dns一次查很多網址就失敗" class="hash-link" aria-label="Direct link to DNS：一次查很多網址就失敗" title="Direct link to DNS：一次查很多網址就失敗">​</a></h3>
 <p>症狀：Gradle 一開始就同時查很多網址，偶發 <code>Temporary failure in name resolution</code>；一般的 job 很少遇到。</p>
-<p>原因：WSL 預設產生的 <code>/etc/resolv.conf</code> 直接指向 Windows 的 NAT DNS 代查，沒有快取、也不會換伺服器。
+<p>原因：WSL 預設產生的 <code>/etc/resolv.conf</code> 直接指向 Windows 的 NAT DNS 代查  ，沒有快取、也不會換伺服器。
 實測在 WSL 裡同時送很多查詢，每一台 DNS 伺服器都會掉 6～17%（那台只有 Wi-Fi）—— 不是某一台 DNS 壞了。</p>
-<p>改法：在 WSL 裡用 systemd-resolved 當本機的快取、上游多給幾台，WSL 本身和 Docker 道的容器都改用它：</p>
-<div class="language-ini codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-ini codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain"># /etc/systemd/resolved.conf.d/ci-dns.conf</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain"># DNSStubListenerExtra：也在 docker0 上聽，容器才連得到（容器裡的 127.0.0.53 是容器自己）</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">[Resolve]</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">DNS=&lt;區網的 DNS&gt; 1.1.1.1 8.8.8.8</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">FallbackDNS=8.8.4.4</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">Cache=yes</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">DNSStubListener=yes</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">DNSStubListenerExtra=172.17.0.1</span><br></span></code></pre></div></div>
+<p>改法：在 WSL 裡放本機的 DNS 快取、上游多給幾台。WSL 本身用 systemd-resolved；Docker 道的容器用另一個只聽 docker0 的 dnsmasq（原因在下面「容器為什麼不用 resolved」）：</p>
+<div class="language-ini codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-ini codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain"># /etc/systemd/resolved.conf.d/ci-dns.conf：WSL 本身（runner 程式、apt、shell 道的 job）</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">[Resolve]</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">DNS=&lt;區網的 DNS&gt; 1.1.1.1 8.8.8.8</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">FallbackDNS=8.8.4.4</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">Cache=yes</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">DNSStubListener=yes</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain"># 上游逾時時先回快取裡的舊答案（最多留 1 天）</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">StaleRetentionSec=1d</span><br></span></code></pre></div></div>
+<div class="language-ini codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-ini codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain"># /etc/dnsmasq.d/ci-dns.conf：Docker 道的容器（apt install dnsmasq）</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">interface=docker0</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain"># 不聽 lo：WSL 本身走 resolved</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">except-interface=lo</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain"># docker0 比 dnsmasq 晚起來也聽得到</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">bind-dynamic</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">no-resolv</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain"># 同時問全部上游、用最先回來的答案：一台逾時不會讓這次查詢失敗</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">all-servers</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">server=&lt;區網的 DNS&gt;</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">server=1.1.1.1</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">server=8.8.8.8</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">cache-size=10000</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain"># 快取過期了先回舊答案、背景再去更新</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">use-stale-cache</span><br></span></code></pre></div></div>
 <div class="language-toml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-toml codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain"># /etc/gitlab-runner/config.toml：Docker 道的 job 容器都用它（runner 會自己重讀，不用重啟）</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">[[runners]]</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">  [runners.docker]</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">    dns = [&quot;172.17.0.1&quot;]          # Docker 預設網段的 docker0</span><br></span></code></pre></div></div>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain"># WSL 本身：/etc/resolv.conf 換成一般檔案再鎖住，WSL 開新 session 時就蓋不掉</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">cp -P /etc/resolv.conf /etc/resolv.conf.bak     # 原本是 WSL 產生的連結，留著還原用</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">rm /etc/resolv.conf</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">echo &#x27;nameserver 127.0.0.53&#x27; &gt; /etc/resolv.conf</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">chattr +i /etc/resolv.conf                      # 還原：chattr -i，再把連結放回去</span><br></span></code></pre></div></div>
 <ul>
-<li><strong>為什麼要鎖住</strong>：WSL 每開一個新的 session 就會重寫 <code>/etc/resolv.conf</code>；<code>wsl.conf</code> 的 <code>generateResolvConf=false</code> 要重啟 WSL 系統才生效（第 2 節）。鎖住就不用等重啟；<code>generateResolvConf=false</code> 也照樣加，給之後重啟用</li>
-<li>實測：容器裡同時查 180 次，失敗 0 次；WSL 開新 session 之後沒被改回，連查 30 次失敗 0 次</li>
-<li>還沒實測：WSL 重啟之後 resolved 綁不綁得到 <code>172.17.0.1</code>（它可能比 docker0 先起來）—— 重啟後用 <code>ss -lun | grep 172.17.0.1:53</code> 看一次</li>
-<li>寫這篇時，Gradle 那邊還沒累積到足夠的 build 次數，有沒有完全解決還不知道</li>
+<li><strong>為什麼要鎖住</strong>：WSL 每開  一個新的 session 就會重寫 <code>/etc/resolv.conf</code>；<code>wsl.conf</code> 的 <code>generateResolvConf=false</code> 要重啟 WSL 系統才生效（第 2 節）。鎖住就不用等重啟；<code>generateResolvConf=false</code> 也照樣加，給之後重啟用</li>
+<li><strong>容器為什麼不用 resolved</strong>：一開始容器也走 resolved（<code>DNSStubListenerExtra=172.17.0.1</code>）。resolved 是一台一台試上游，遇到逾時就換下一台，
+<strong>一換就把快取整個清空</strong>，所以 <code>StaleRetentionSec</code> 從來沒回過舊答案。實測一天：往外查 713 次、逾時 43 次、回舊答案 0 次，快取最多 8 筆；
+那天有兩條部署因為查不到名稱停下來。dnsmasq 同時問全部上游，過期的先回舊答案，查過一次的名稱之後不會再卡在上游</li>
+<li>短時間的測試看不出這個問題：當初用 resolved 時，容器裡同時查 180 次失敗 0 次、WSL 開新 session 之後連查 30 次失敗 0 次，要統計一整天才看到</li>
+<li><code>bind-dynamic</code>：WSL 重開時 docker0 可能比 dnsmasq 晚起來，加了它之後會補聽。實測 WSL 重開之後 <code>ss -lunp | grep 172.17.0.1:53</code> 是 dnsmasq</li>
+<li><strong>手動 <code>docker run</code> 的容器不會套用 runner 的 <code>dns</code></strong>，不帶 <code>--dns</code> 的話走的是 WSL 的 resolved。要對齊就自己帶 <code>--dns 172.17.0.1</code>，而且容器要在預設的 bridge 上：
+實測在 <code>docker network create</code> 建的自訂網路上帶 <code>--dns 172.17.0.1</code>，查不到任何名稱（dnsmasq 只聽 docker0）。做法見第 9 節</li>
+<li>Gradle 在 shell 道，走的是 WSL 本身的 resolved；它那邊有沒有完全解決，還沒有統計</li>
 </ul>
-<h3 class="anchor anchorWithStickyNavbar_LWe7" id="記憶體wsl-預設只拿一半">記憶體：WSL 預設只拿一半<a href="#記憶體wsl-預設只拿一半" class="hash-link" aria-label="Direct link to 記憶體：WSL 預設只拿一半" title="Direct link to 記憶體：WSL 預設只拿一半">​</a></h3>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="記憶體wsl-預設只拿一半">記憶體：WSL 預設只拿一半<a href="#記憶體wsl-預設只拿一半" class="hash-link" aria-label="Direct link to 記憶體：WSL 預設只  拿一半" title="Direct link to 記憶體：WSL 預設只拿一半">​</a></h3>
 <p>WSL2 預設最多用 Windows 記憶體的一半（32 GB 的機器就是 16 GB 左右），Docker 道、shell 道一起分：</p>
 <ul>
-<li>Android（Gradle）一支 build 就可能吃到 10 GB：<code>gradle.properties</code> 的 <code>-Xmx8G</code> 只是 Gradle 那一個 JVM，另外還有 Kotlin daemon、原生編譯。
-實測兩支同時跑，其中一支被系統砍掉</li>
-<li>所以 Android 那一道 <code>limit = 1</code>。要同時跑兩支，先在 Windows 的 <code>%UserProfile%\.wslconfig</code> 調高 <code>[wsl2]</code> 的 <code>memory=</code>
-（改完要 <code>wsl --shutdown</code>，這台電腦上所有的 WSL 系統都會停），而且要留 Docker 道的份</li>
-<li>看用量：WSL 裡 <code>free -g</code></li>
+<li>Android（Gradle）一支 build 吃 10～12 GB（實測兩個專案）：<code>gradle.properties</code> 的 <code>-Xmx8G</code> 只是 Gradle 那一個 JVM，另外還有 Kotlin daemon、原生編譯。
+實測兩支同時跑，其中一支被系統砍掉，所以 Android 那一道 <code>limit = 1</code></li>
+<li><strong>只跑一支也可能不夠</strong>：32 GB 的機器預設給 WSL 15.8 GB，一支 Gradle 加上兩個 Web 的測試 job，實測只剩 3.3 GB、開始用 swap。
+在 Windows 的 <code>%UserProfile%\.wslconfig</code> 把 <code>[wsl2]</code> 的 <code>memory=</code> 調到 20 GB 之後，Windows 自己還留約 11.7 GB
+（改完要 <code>wsl --shutdown</code>，這台電腦上所有的 WSL 系統都會停）</li>
+<li>沒有給每個 CI job 設記憶體上限：設太低就多一種紅燈，而且管不到 shell 道的 Gradle</li>
+<li>看整體：WSL 裡 <code>free -g</code>。看單一個 job 的高峰：它那個 cgroup 的 <code>memory.peak</code>（cgroup v2）<!-- -->
+<ul>
+<li>Docker 道的 job：<code>/sys/fs/cgroup/system.slice/docker-&lt;容器 id&gt;.scope/memory.peak</code></li>
+<li>shell 道的 job <strong>不在</strong> <code>gitlab-runner.service</code> 底下：runner 用 <code>--user</code> 換成 runner 帳號跑 job（<code>su</code>），job 在那個帳號的 <code>/sys/fs/cgroup/user.slice/user-&lt;uid&gt;.slice/</code></li>
+</ul>
+</li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="磁碟放-wsl-的那個磁碟分割滿了">磁碟：放 WSL 的那個磁碟分割滿了<a href="#磁碟放-wsl-的那個磁碟分割滿了" class="hash-link" aria-label="Direct link to 磁碟：放 WSL 的那個磁碟分割滿了" title="Direct link to 磁碟：放 WSL 的那個磁碟分割滿了">​</a></h3>
+<p>症狀：<code>docker</code> 指令不回來、job 逾時，切換程式判斷這台不正常、切到備援（<a href="/docs/technique/cicd/runner-failover">兩台 runner 互為備援</a>）。從 WSL 裡看不出原因。</p>
+<p>原因：WSL 的虛擬磁碟（<code>ext4.vhdx</code>）用多少長多大，上限預設 1 TB，比放它的磁碟分割還大。分割滿了，vhdx 長不大，WSL 的寫入就卡住。</p>
+<ul>
+<li>
+<p><strong>WSL 裡的 <code>df</code> 看的是虛擬磁碟，不是 Windows 的磁碟分割</strong>。實測同一時間：WSL 裡顯示剩 27 GB，D 槽剩 42.5 GB。剩多少要從 Windows 端看：</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">ssh &lt;win&gt; &#x27;powershell -NoProfile -Command &quot;(Get-PSDrive D).Free&quot;&#x27;</span><br></span></code></pre></div></div>
+<p>不要從 WSL 裡查：第 2 節關掉了自動掛載，而且分割滿的時候 WSL 本身就卡住。這個檢查可以放進切換程式，低於門檻就通知</p>
+</li>
+<li>
+<p><strong>設虛擬磁碟的上限</strong>：<code>%UserProfile%\.wslconfig</code> 的 <code>[wsl2]</code> 加 <code>defaultVhdSize=100GB</code>。只對之後建立、匯入的 WSL 系統有效，已經有的要 <code>wsl --export</code> 再 <code>wsl --import</code>。
+實測原地縮小（<code>wsl --manage &lt;名稱&gt; --resize</code>）不行：1 TB 時建立的 ext4，最小只能縮到 123 GB</p>
+</li>
+<li>
+<p>最大的通常是 shell 道的 <code>builds</code> 目錄（實測 Android 那一道 33 GB）。第 8 節的清理只管 Docker，管不到它</p>
+</li>
 </ul>
 <hr>
-<h2 class="anchor anchorWithStickyNavbar_LWe7" id="7-這台是別人每天在用的電腦">7. 這台是別人每天在用的電腦<a href="#7-這台是別人每天在用的電腦" class="hash-link" aria-label="Direct link to 7. 這台是別人每天在用的電腦" title="Direct link to 7. 這台是別人每天在用的電腦">​</a></h2>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="7-這台是別人每天在用的電腦">7. 這台是別人每天在用的電腦<a href="#7-這台是別 人每天在用的電腦" class="hash-link" aria-label="Direct link to 7. 這台是別人每天在用的電腦" title="Direct link to 7. 這台是別人每天在用的電腦">​</a></h2>
 <ul>
-<li><strong>晚上會被關機</strong>：沒有備援的話，這段時間的 job 會排隊，排太久 GitLab 會直接判失敗、不會等到隔天（規則見<a href="/docs/technique/cicd/runner-failover">兩台 runner 互為備援</a>）</li>
+<li><strong>下班、週末會被關機</strong>：沒有備援的話，這段時間的 job 會排隊，排太久 GitLab 會直接判失敗、不會等到隔天（規則見<a href="/docs/technique/cicd/runner-failover">兩台 runner 互為備援</a>）</li>
 <li><strong>Windows Update 會在「使用時段」以外自己重開機</strong>：每週清理、長時間的 job 避開那段時間</li>
 <li><strong>不要借用那台電腦上的開發工具</strong>：Windows 版的 SDK、Flutter 在 WSL 的 Linux build 用不了，而且這個 WSL 系統刻意不掛磁碟、不能執行 Windows 程式；
 共用的話，CI 跟那個人的開發環境會互相影響。CI 要的工具裝在 WSL 裡 runner 帳號的家目錄（Android 的清單見 <a href="/docs/technique/pg_languages/mobile/flutter-cicd/runners">Flutter：跑在哪台機器 → 自架 Linux 的 shell 道</a>）</li>
@@ -147,15 +187,49 @@ WSL 一直把時鐘對回 Windows、timesyncd 又照網路時間撥回去，每 
 <li>代價：清完之後的第一個 job 沒有快取，會慢一點</li>
 <li>實測：第一次手動跑清掉約 700 MB 的 cache volume，CI 的 image 都還在</li>
 </ul>
+<p><code>clear-docker-cache</code> 只清帶 runner 標籤的東西。磁碟分割滿過一次之後（第 6 節），另外加一個清 runner 標籤以外的，timer 照上面那個寫、時間錯開：</p>
+<div class="language-ini codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-ini codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain"># /etc/systemd/system/docker-weekly-prune.service</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">[Unit]</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">After=docker.service</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">Requires=docker.service</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain" style="display:inline-block"></span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">[Service]</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">Type=oneshot</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">ExecStart=/bin/sh -c &#x27;docker container prune -f --filter until=24h; docker image prune -f; docker volume prune -f; docker builder prune -f --filter until=168h&#x27;</span><br></span></code></pre></div></div>
+<ul>
+<li>清停掉超過一天的容器、沒有標籤的 image、匿名的 volume、7 天以前的 build cache</li>
+<li><code>docker volume prune</code> 不加 <code>-a</code> 只清匿名的 volume（<code>docker volume prune --help</code> 裡 <code>-a</code> 的說明是 not just anonymous ones）。
+具名的 volume，例如第 9 節自己放的下載快取，兩個清理都不會清到</li>
+</ul>
 <hr>
-<h2 class="anchor anchorWithStickyNavbar_LWe7" id="9-驗收清單">9. 驗收清單<a href="#9-驗收清單" class="hash-link" aria-label="Direct link to 9. 驗收清單" title="Direct link to 9. 驗收清單">​</a></h2>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="9-開發中也拿這台跑端對端測試">9. 開發中也拿這台跑端對端測試<a href="#9-開發中也拿這台跑端對端測試" class="hash-link" aria-label="Direct link to 9. 開發中也拿這台跑端對端測試" title="Direct link to 9. 開發中也拿這台跑端對端測試">​</a></h2>
+<p>上正式前的端對端測試（<a href="/docs/technique/cicd/release-flow">用 tag 上正式 §4</a>）在無風扇的筆電上約 10 分鐘，而且本機的 e2e 常常是對著開發庫跑。
+同一支腳本可以在開發中丟到這台跑：送工作目錄過去、用空庫跑、跑完收掉。不經過 GitLab，不用 push，也不佔 runner 的格子。</p>
+<p><strong>腳本</strong>：上正式用的那支多一個「來源目錄」的變數，有設就複製那個目錄，沒設照舊 <code>git clone</code>。CI 的行為不變。</p>
+<p><strong>送什麼</strong>：每個 repo 送 <code>git ls-files -co --exclude-standard</code> 列出的檔案，也就是版控裡的，加上還沒加進版控、但沒被 <code>.gitignore</code> 擋的。
+沒 commit 的改動會送，<code>.env</code>、<code>node_modules</code>、上傳的檔案不會送。檔名像金鑰的（<code>.env</code>、<code>*.pem</code>、<code>*.key</code>）另外再擋一次。用 tar 經 stdin 送（第 5 節）。</p>
+<p><strong>runner 管不到它</strong>：<code>concurrent</code>、<code>limit</code> 只算 runner 自己接的 job，所以要自己守：</p>
+<table><thead><tr><th>要防的</th><th>做法</th></tr></thead><tbody><tr><td>擠到 CI 的 job</td><td>開始前看 WSL 的可用記憶體，不夠就不跑；兩個容器都設 <code>--memory</code> 上限和 <code>--oom-score-adj 1000</code>，記憶體真的不夠時先被砍的是它</td></tr><tr><td>跟 CI 的容器混在一起</td><td>容器名用自己的前綴（CI 的是 <code>runner-</code>）；一次只跑一條</td></tr><tr><td>中途 Ctrl-C</td><td>實測 ssh 結束之後，遠端的容器還在跑。腳本收到 Ctrl-C 要 ssh 過去把容器和暫存目錄收掉</td></tr></tbody></table>
+<p><strong>容器設定照 runner 的 <code>config.toml</code></strong>：runner 的 <code>dns</code>、<code>shm_size</code> 只套用在它自己起的容器上。手動 <code>docker run</code> 不帶的話，DNS 走 WSL 的 resolved（不是第 6 節給容器的 dnsmasq），
+<code>/dev/shm</code> 是預設的 64 MB（瀏覽器會用到，這台的 runner 設 512 MB）。</p>
+<ul>
+<li>腳本在這台直接讀 <code>config.toml</code> 的這兩個值，讀不到就停</li>
+<li>資料庫容器放在預設的 bridge、帶 <code>--dns</code>；測試容器用 <code>--network container:&lt;資料庫容器&gt;</code> 共用它的網路，資料庫連 <code>127.0.0.1</code></li>
+<li>不用 <code>docker network create</code> 的自訂網路：在自訂網路上帶 <code>--dns 172.17.0.1</code> 查不到名稱（第 6 節）；<code>--dns</code> 又不能 跟 <code>--network container:</code> 一起用，所以設在資料庫容器上</li>
+<li>每次開頭印出容器裡實際拿到的值（<code>/etc/resolv.conf</code> 的 nameserver、<code>df -h /dev/shm</code>）</li>
+</ul>
+<p><strong>其他</strong>：</p>
+<ul>
+<li>npm、pip、瀏覽器的下載放具名的 volume，下一次不用重抓；第 8 節兩個清理都不會清到</li>
+<li>跑完把 log 拿回本機。沒跑到測試就停的（例如被「一次只跑一條」擋下），不要把本機上一份 log 清掉</li>
+<li>實測：三支瀏覽器流程連同準備 148～181 秒（148 秒那次同時有 2 個 CI job 在跑）</li>
+<li>空庫測不到開發庫裡的資料情境：改了畫面，在本機瀏覽器點一次還是要做</li>
+<li>這台下班、週末會關機，那時照舊在本機跑</li>
+</ul>
+<hr>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="10-驗收清單">10. 驗收清單<a href="#10-驗收清單" class="hash-link" aria-label="Direct link to 10. 驗收清單" title="Direct link to 10. 驗收清單">​</a></h2>
 <ul class="contains-task-list containsTaskList_mC6p">
 <li class="task-list-item"><input type="checkbox" disabled=""> <code>gitlab-runner verify</code> 每一個都 valid，GitLab 上顯示 online</li>
 <li class="task-list-item"><input type="checkbox" disabled=""> <code>wsl --terminate &lt;名稱&gt;</code> 之後幾分鐘內自己回來；真的關機再開機，沒有人登入也回來</li>
 <li class="task-list-item"><input type="checkbox" disabled=""> <code>id gitlab-runner</code> 裡沒有 <code>docker</code></li>
 <li class="task-list-item"><input type="checkbox" disabled=""> <code>journalctl -b | grep -c &#x27;Clock change detected&#x27;</code> 是 0</li>
 <li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->開兩個新的 session，<code>/etc/resolv.conf</code> 都還是 <code>nameserver 127.0.0.53</code>、檔案時間沒變，<code>lsattr /etc/resolv.conf</code> 有 <code>i</code></li>
+<li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->WSL 重開之後，<code>ss -lunp | grep 172.17.0.1:53</code> 是 dnsmasq；<code>docker run --rm --dns 172.17.0.1 &lt;image&gt; getent hosts gitlab.com</code> 查得到</li>
+<li class="task-list-item"><input type="checkbox" disabled=""> <code>.wslconfig</code> 有 <code>memory=</code>、<code>defaultVhdSize=</code>；WSL 裡 <code>df -h /</code> 的大小跟設的上限差不多（設 100GB，顯示 98G）</li>
 <li class="task-list-item"><input type="checkbox" disabled=""> <!-- -->推一個只改 CI 檔的測試分支，job 頁面開頭印的 runner 名稱是這台</li>
-</ul></div></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/technique/cicd/mac-runner-shell-vs-docker"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">同一台 Mac 的兩種 runner</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/docs/technique/cicd/runner-failover"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">兩台 runner 互為備援</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#1-另外建一個只給-ci-用的-wsl-系統" class="table-of-contents__link toc-highlight">1. 另外建一個只給 CI 用的 WSL 系統</a></li><li><a href="#2-etcwslconf跟-windows-隔開" class="table-of-contents__link toc-highlight">2. <code>/etc/wsl.conf</code>：跟 Windows 隔開</a></li><li><a href="#3-裝-docker-engine-和-gitlab-runner" class="table-of-contents__link toc-highlight">3. 裝 Docker Engine 和 gitlab-runner</a></li><li><a href="#4-讓這個-wsl-系統一直開著" class="table-of-contents__link toc-highlight">4. 讓這個 WSL 系統一直開著</a></li><li><a href="#5-從別台機器操作" class="table-of-contents__link toc-highlight">5. 從別台機器操作</a></li><li><a href="#6-踩過的三個坑" class="table-of-contents__link toc-highlight">6. 踩過的三個坑</a><ul><li><a href="#時鐘被往回撥ninjastill-dirty" class="table-of-contents__link toc-highlight">時鐘被往回撥：ninja「still dirty」</a></li><li><a href="#dns一次查很多網址就失敗" class="table-of-contents__link toc-highlight">DNS：一次查很多網址就失敗</a></li><li><a href="#記憶體wsl-預設只拿一半" class="table-of-contents__link toc-highlight">記憶體：WSL 預設只拿一半</a></li></ul></li><li><a href="#7-這台是別人每天在用的電腦" class="table-of-contents__link toc-highlight">7. 這台是別人每天在用的電腦</a></li><li><a href="#8-每週清理" class="table-of-contents__link toc-highlight">8. 每週清理</a></li><li><a href="#9-驗收清單" class="table-of-contents__link toc-highlight">9. 驗收清單</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Life</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/">Blog</a></li><li class="footer__item"><a href="https://github.com/xing312101" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-hidden="true" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://www.instagram.com/xing312101/?utm_source=qr" target="_blank" rel="noopener noreferrer" class="footer__link-item">Instagram<svg width="13.5" height="13.5" aria-hidden="true" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a class="footer__link-item" href="/tags">Tags</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Docs</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/docs/technique">Technique</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/english">English</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/japanese">Japanese</a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2020-2026 Xing312101, https://github.com/xing312101</div></div></div></footer></div>
+</ul></div></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/technique/cicd/mac-runner-shell-vs-docker"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">同一台 Mac 的兩種 runner</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/docs/technique/cicd/runner-failover"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">兩台 runner 互為備援</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#1-另外建一個只給-ci-用的-wsl-系統" class="table-of-contents__link toc-highlight">1. 另外建一個只給 CI 用的 WSL 系統</a></li><li><a href="#2-etcwslconf跟-windows-隔開" class="table-of-contents__link toc-highlight">2. <code>/etc/wsl.conf</code>：跟 Windows 隔開</a></li><li><a href="#3-裝-docker-engine-和-gitlab-runner" class="table-of-contents__link toc-highlight">3. 裝 Docker Engine 和 gitlab-runner</a></li><li><a href="#4-讓這個-wsl-系統一直開著" class="table-of-contents__link toc-highlight">4. 讓這個 WSL 系統一直開著</a></li><li><a href="#5-從別台機器操作" class="table-of-contents__link toc-highlight">5. 從別台機器操作</a></li><li><a href="#6-踩過的坑" class="table-of-contents__link toc-highlight">6. 踩過的坑</a><ul><li><a href="#時鐘被往回撥ninjastill-dirty" class="table-of-contents__link toc-highlight">時鐘被往回撥：ninja「still dirty」</a></li><li><a href="#dns一次查很多網址就失敗" class="table-of-contents__link toc-highlight">DNS：一次查很多網址就失敗</a></li><li><a href="#記憶體wsl-預設只拿一半" class="table-of-contents__link toc-highlight">記憶體：WSL 預設只拿一半</a></li><li><a href="#磁碟放-wsl-的那個磁碟分割滿了" class="table-of-contents__link toc-highlight">磁碟：放 WSL 的那個磁碟分割滿了</a></li></ul></li><li><a href="#7-這台是別人每天在用的電腦" class="table-of-contents__link toc-highlight">7. 這台是別人每天在用的電腦</a></li><li><a href="#8-每週清理" class="table-of-contents__link toc-highlight">8. 每週清理</a></li><li><a href="#9-開發中也拿這台跑端對端測試" class="table-of-contents__link toc-highlight">9. 開發中也拿這台跑端對端測試</a></li><li><a href="#10-驗收清單" class="table-of-contents__link toc-highlight">10. 驗收清單</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Life</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/">Blog</a></li><li class="footer__item"><a href="https://github.com/xing312101" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-hidden="true" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://www.instagram.com/xing312101/?utm_source=qr" target="_blank" rel="noopener noreferrer" class="footer__link-item">Instagram<svg width="13.5" height="13.5" aria-hidden="true" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a class="footer__link-item" href="/tags">Tags</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Docs</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/docs/technique">Technique</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/english">English</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/japanese">Japanese</a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2020-2026 Xing312101, https://github.com/xing312101</div></div></div></footer></div>
 </body>
 </html>

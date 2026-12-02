@@ -14,7 +14,7 @@
 <meta name="google-adsense-account" content="ca-pub-6485949540974275">
 <script async="true" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" data-ad-client="ca-pub-6485949540974275" crossorigin="anonymous"></script>
 <script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6485949540974275" async data-ad-client="ca-pub-6485949540974275"></script><link rel="stylesheet" href="/assets/css/styles.0b84a498.css">
-<script src="/assets/js/runtime~main.e0412035.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.7a32bdd7.js" defer="defer"></script>
 <script src="/assets/js/main.96f2a31b.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -63,6 +63,23 @@ Linux 上 <code>systemctl stop gitlab-runner</code> 預設送的是 <code>SIGTER
 <li><strong>B 那台上別的東西不要動</strong>：例如 Docker Desktop 裡還有開發用的資料庫，切換程式只負責開它、不關它</li>
 <li>用 bash 寫的話，注意<a href="/docs/technique/cicd/concepts">變數後面緊接中文</a>（例如 <code>$pid）</code>）會出錯，寫成 <code>${pid}</code></li>
 <li>要有一行指令能把整套切換停掉（停掉切換程式本身的排程），之後手動開關 B</li>
+</ul>
+<p>出過事之後又加了三件：</p>
+<ul>
+<li>
+<p><strong>A 時好時壞時，開一個臨時的 B</strong>：A 回來時 B 收到 <code>SIGQUIT</code>，要跑完手上的 job 才結束。這段時間 A 又掛了，B 要再接手，
+但原本的 B 還沒結束，launchd 同一個 label 不能再開一個，結果新的 job 沒人接。實際發生過：前後端一起上正式，一邊的等待 job 佔著格子，另一邊的部署 job 沒有 runner 跑，兩邊互等。
+改法：用同一份 <code>config.toml</code>、另一個 launchd label 開一個臨時的 B 接新 job；原本的 B 結束、重新開起來之後，臨時的送 <code>SIGQUIT</code> 收掉；交回 A 時兩個都收</p>
+</li>
+<li>
+<p><strong>B 本機的 <code>docker info</code> 也要能逾時</strong>：macOS 沒有 <code>timeout</code> 指令，檢查 A 的那段用 <code>perl -e &#x27;alarm shift; exec @ARGV&#x27; 45 ssh …</code> 包，對 <code>ssh</code> 有效；
+對 <code>docker</code> 沒效，Go 寫的程式會接住 <code>SIGALRM</code>、不理它（實測照樣卡住）。改成放到背景、時間到 <code>kill -9</code>：</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">docker info &gt;/dev/null 2&gt;&amp;1 &amp;</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">p=$! n=0</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">while kill -0 &quot;$p&quot; 2&gt;/dev/null; do</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">  if [ &quot;$n&quot; -ge 45 ]; then kill -9 &quot;$p&quot;; break; fi   # 卡死：當成 Docker 沒回應</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">  sleep 1; n=$((n + 1))</span><br></span><span class="token-line" style="color:#393A34"><span class="token plain">done</span><br></span></code></pre></div></div>
+<p>沒有逾時的話，Docker Desktop 卡死時切換程式停在這一行，launchd 在上一次還沒結束時不會開下一次。實際停了約 31 小時，那段時間切回 A、其他道的備援、磁碟檢查都沒跑</p>
+</li>
+<li>
+<p><strong>順便看 A 的磁碟</strong>：A 放 WSL 的磁碟分割滿了，看起來只是「A 不正常、切到 B」，原因要到 A 上查。每次另外用 PowerShell 問一次剩餘空間（不經 WSL，見 <a href="/docs/technique/cicd/windows-wsl-runner">Windows（WSL2）當 runner §6</a>），低於門檻就通知</p>
+</li>
 </ul>
 <hr>
 <h2 class="anchor anchorWithStickyNavbar_LWe7" id="5-切過去的順序不讓-job-卡住">5. 切過去的順序：不讓 job 卡住<a href="#5-切過去的順序不讓-job-卡住" class="hash-link" aria-label="Direct link to 5. 切過去的順序：不讓 job 卡住" title="Direct link to 5. 切過去的順序：不讓 job 卡住">​</a></h2>
@@ -114,6 +131,9 @@ GitLab 把它算成 <code>script_failure</code> —— 跟測試失敗同一類�
 <li>merge gate 綁在「兩台至少一台開著」；兩台都不在的時段（例如晚上）跟只有一台時一樣，見上面的 warning</li>
 <li>切換程式本身也會壞：它停了，B 就維持當下的狀態 —— 所以第 4 節最後那一行停用指令要寫在文件裡</li>
 <li>部署的 job 也跑在這兩台的話，私鑰兩台都會經手（<a href="/docs/technique/cicd/mac-runner-shell-vs-docker">拿私鑰的 job 也想跑在這台時</a>）</li>
+<li><strong>B 是筆電的話，切到 B 不等於 B 在跑</strong>：實測一週，切換狀態有七成時間是 B（晚上、週末），但 B 那時多半闔上在睡（<code>pmset -g log</code> 看得到睡眠和每 15 分鐘幾秒的 DarkWake），
+真的在 B 跑的 job 很少。要知道 B 接了多少，看 job 數，不要看切換紀錄</li>
+<li><strong>B 比較弱時，同一個 job 會慢很多</strong>：無風扇的筆電重負載時一直降頻；實測同一個端對端測試平常 24 分鐘，跟 iOS build 撞在一起時 57 分鐘</li>
 </ul></div></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/technique/cicd/windows-wsl-runner"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Windows（WSL2）當 runner</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/docs/technique/cicd/deploy-repo"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">用 deploy repo 部署</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#1-gitlab-沒有優先這回事" class="table-of-contents__link toc-highlight">1. GitLab 沒有「優先」這回事</a></li><li><a href="#2-兩台掛同一個-tag" class="table-of-contents__link toc-highlight">2. 兩台掛同一個 tag</a></li><li><a href="#3-把-b-的那一道拆成獨立的程序" class="table-of-contents__link toc-highlight">3. 把 B 的那一道拆成獨立的程序</a></li><li><a href="#4-切換程式" class="table-of-contents__link toc-highlight">4. 切換程式</a></li><li><a href="#5-切過去的順序不讓-job-卡住" class="table-of-contents__link toc-highlight">5. 切過去的順序：不讓 job 卡住</a></li><li><a href="#6-runner-跑到一半不見gitlab-怎麼判retry-要列哪些" class="table-of-contents__link toc-highlight">6. runner 跑到一半不見：GitLab 怎麼判、<code>retry</code> 要列哪些</a></li><li><a href="#7-沒有-api-token怎麼看現在跑在哪" class="table-of-contents__link toc-highlight">7. 沒有 API token，怎麼看現在跑在哪</a></li><li><a href="#8-代價" class="table-of-contents__link toc-highlight">8. 代價</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Life</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/">Blog</a></li><li class="footer__item"><a href="https://github.com/xing312101" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-hidden="true" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://www.instagram.com/xing312101/?utm_source=qr" target="_blank" rel="noopener noreferrer" class="footer__link-item">Instagram<svg width="13.5" height="13.5" aria-hidden="true" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a class="footer__link-item" href="/tags">Tags</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Docs</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/docs/technique">Technique</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/english">English</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/japanese">Japanese</a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2020-2026 Xing312101, https://github.com/xing312101</div></div></div></footer></div>
 </body>
 </html>
